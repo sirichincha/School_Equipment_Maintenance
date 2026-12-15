@@ -1137,16 +1137,18 @@
         </div>
 
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-          <label class="block text-xs font-semibold text-slate-600 mb-2">รูปภาพประกอบ</label>
+          <label class="block text-xs font-semibold text-slate-600 mb-2">
+            <i class="fa-regular fa-image mr-1 text-rose-500"></i> รูปภาพประกอบตอนแจ้งปัญหา (ก่อนซ่อม)
+          </label>
           <input type="file" id="adm-image-input" accept="image/jpeg,image/png,image/webp" onchange="handleImageSelect(this, 'admin')" class="hidden">
           <div class="flex flex-wrap items-center gap-3">
-            <img id="adm-image-preview" src="" alt="รูปภาพ" class="hidden w-24 h-24 rounded-xl object-cover border border-slate-200">
+            <img id="adm-image-preview" src="" alt="รูปภาพก่อนซ่อม" class="hidden w-24 h-24 rounded-xl object-cover border border-slate-200">
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="document.getElementById('adm-image-input').click()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                <i class="fa-solid fa-upload mr-1"></i> อัปโหลด/เปลี่ยนรูป
+                <i class="fa-solid fa-upload mr-1"></i> อัปโหลด/เปลี่ยนรูปก่อนซ่อม
               </button>
               <button type="button" id="adm-remove-img-btn" onclick="clearImageSelection('admin')" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium hover:bg-rose-100">
-                <i class="fa-solid fa-trash mr-1"></i> ลบรูปภาพ
+                <i class="fa-solid fa-trash mr-1"></i> ลบรูปก่อนซ่อม
               </button>
             </div>
           </div>
@@ -1196,6 +1198,25 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">เหตุผล / ข้อเสนอแนะเพิ่มเติม</label>
             <textarea id="adm-suggestions" rows="2" placeholder="ระบุเหตุผลหรือข้อเสนอแนะ..." class="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          </div>
+
+          <!-- อัปโหลดรูปภาพหลังซ่อมเสร็จ (แยกจากภาพก่อนซ่อม) -->
+          <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
+            <label class="block text-xs font-semibold text-emerald-800 mb-2">
+              <i class="fa-solid fa-camera-retro mr-1 text-emerald-600"></i> รูปภาพประกอบหลังซ่อมเสร็จ (ไม่ทับภาพก่อนซ่อม)
+            </label>
+            <input type="file" id="adm-after-image-input" accept="image/jpeg,image/png,image/webp" onchange="handleImageSelect(this, 'admin_after')" class="hidden">
+            <div class="flex flex-wrap items-center gap-3">
+              <img id="adm-after-image-preview" src="" alt="รูปภาพหลังซ่อม" class="hidden w-24 h-24 rounded-xl object-cover border border-emerald-300 shadow-2xs">
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="document.getElementById('adm-after-image-input').click()" class="px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-xs font-medium text-emerald-700 hover:bg-emerald-50">
+                  <i class="fa-solid fa-upload mr-1"></i> อัปโหลด/เปลี่ยนรูปหลังซ่อม
+                </button>
+                <button type="button" id="adm-remove-after-img-btn" onclick="clearImageSelection('admin_after')" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium hover:bg-rose-100">
+                  <i class="fa-solid fa-trash mr-1"></i> ลบรูปหลังซ่อม
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1619,6 +1640,8 @@
       publicImageBase64: '',
       adminImageBase64: '',
       adminRemoveImage: false,
+      adminAfterImageBase64: '',
+      adminRemoveAfterImage: false,
       deleteTargetId: '',
       deleteMode: 'report', // 'report' | 'user' | 'survey'
       usersList: []
@@ -2343,9 +2366,40 @@
 
       document.getElementById('pub-det-id').textContent = item.id;
       let imgHtml = '';
-      if (item.image_url) {
-        imgHtml = '<div><p class="text-xs font-semibold text-slate-500 mb-1.5">รูปภาพประกอบ</p>' +
-          '<img src="' + escapeHtml(item.image_url) + '" loading="lazy" decoding="async" onclick="openLightbox(\'' + escapeHtml(item.image_url) + '\')" onerror="this.style.display=\'none\'" alt="รูปอุปกรณ์" class="max-h-56 rounded-xl border border-slate-200 cursor-zoom-in"></div>';
+      if (item.image_url || item.after_image_url) {
+        const gridCols = (item.image_url && item.after_image_url) ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1';
+        let beforeCard = '';
+        let afterCard = '';
+
+        if (item.image_url) {
+          beforeCard =
+            '<div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200 flex flex-col">' +
+              '<div class="mb-2 flex items-center justify-between">' +
+                '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-heading font-semibold bg-rose-50 text-rose-700 border border-rose-200">' +
+                  '<i class="fa-solid fa-circle-exclamation text-[10px]"></i> ภาพก่อนซ่อม (แจ้งปัญหา)' +
+                '</span>' +
+              '</div>' +
+              '<img src="' + escapeHtml(item.image_url) + '" loading="lazy" decoding="async" onclick="openLightbox(\'' + escapeHtml(item.image_url) + '\')" onerror="this.parentElement.style.display=\'none\'" alt="รูปภาพก่อนซ่อม" class="w-full max-h-56 rounded-xl border border-slate-200 object-cover cursor-zoom-in">' +
+            '</div>';
+        }
+
+        if (item.after_image_url) {
+          afterCard =
+            '<div class="bg-emerald-50/50 p-2.5 rounded-2xl border border-emerald-200 flex flex-col">' +
+              '<div class="mb-2 flex items-center justify-between">' +
+                '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-heading font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">' +
+                  '<i class="fa-solid fa-circle-check text-[10px]"></i> ภาพหลังซ่อมเสร็จ' +
+                '</span>' +
+              '</div>' +
+              '<img src="' + escapeHtml(item.after_image_url) + '" loading="lazy" decoding="async" onclick="openLightbox(\'' + escapeHtml(item.after_image_url) + '\')" onerror="this.parentElement.style.display=\'none\'" alt="รูปภาพหลังซ่อมเสร็จ" class="w-full max-h-56 rounded-xl border border-emerald-200 object-cover cursor-zoom-in">' +
+            '</div>';
+        }
+
+        imgHtml =
+          '<div>' +
+            '<p class="text-xs font-semibold text-slate-500 mb-2">รูปภาพประกอบ <span class="font-normal text-slate-400">(แตะที่รูปเพื่อขยายขนาดเต็ม)</span></p>' +
+            '<div class="grid ' + gridCols + ' gap-3">' + beforeCard + afterCard + '</div>' +
+          '</div>';
       }
 
       const phoneDisplay = item.reporter_phone
@@ -2400,6 +2454,13 @@
           document.getElementById('public-image-preview').src = e.target.result;
           document.getElementById('public-image-placeholder').classList.add('hidden');
           document.getElementById('public-image-preview-wrap').classList.remove('hidden');
+        } else if (target === 'admin_after') {
+          AppState.adminAfterImageBase64 = e.target.result;
+          AppState.adminRemoveAfterImage = false;
+          const img = document.getElementById('adm-after-image-preview');
+          img.src = e.target.result;
+          img.classList.remove('hidden');
+          document.getElementById('adm-remove-after-img-btn').classList.remove('hidden');
         } else {
           AppState.adminImageBase64 = e.target.result;
           AppState.adminRemoveImage = false;
@@ -2419,6 +2480,14 @@
         document.getElementById('public-image-preview').src = '';
         document.getElementById('public-image-placeholder').classList.remove('hidden');
         document.getElementById('public-image-preview-wrap').classList.add('hidden');
+      } else if (target === 'admin_after') {
+        AppState.adminAfterImageBase64 = '';
+        AppState.adminRemoveAfterImage = true;
+        document.getElementById('adm-after-image-input').value = '';
+        const img = document.getElementById('adm-after-image-preview');
+        img.src = '';
+        img.classList.add('hidden');
+        document.getElementById('adm-remove-after-img-btn').classList.add('hidden');
       } else {
         AppState.adminImageBase64 = '';
         AppState.adminRemoveImage = true;
@@ -2727,8 +2796,25 @@
       const pageItems = filtered.slice(startIdx, startIdx + AppState.pageSize);
 
       tbody.innerHTML = pageItems.map(function (item) {
-        const thumb = item.image_url
-          ? '<img src="' + escapeHtml(item.image_url) + '" loading="lazy" decoding="async" onclick="openLightbox(\'' + escapeHtml(item.image_url) + '\')" onerror="this.style.display=\'none\'" class="w-12 h-12 rounded-xl object-cover border border-slate-200 cursor-zoom-in">'
+        let thumbParts = [];
+        if (item.image_url) {
+          thumbParts.push(
+            '<div class="relative inline-block" title="ภาพก่อนซ่อม">' +
+              '<img src="' + escapeHtml(item.image_url) + '" loading="lazy" decoding="async" onclick="openLightbox(\'' + escapeHtml(item.image_url) + '\')" onerror="this.parentElement.style.display=\'none\'" class="w-11 h-11 rounded-xl object-cover border border-slate-200 cursor-zoom-in">' +
+              '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-rose-600 text-white text-[9px] font-heading leading-tight">ก่อน</span>' +
+            '</div>'
+          );
+        }
+        if (item.after_image_url) {
+          thumbParts.push(
+            '<div class="relative inline-block" title="ภาพหลังซ่อมเสร็จ">' +
+              '<img src="' + escapeHtml(item.after_image_url) + '" loading="lazy" decoding="async" onclick="openLightbox(\'' + escapeHtml(item.after_image_url) + '\')" onerror="this.parentElement.style.display=\'none\'" class="w-11 h-11 rounded-xl object-cover border border-emerald-300 cursor-zoom-in">' +
+              '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-emerald-600 text-white text-[9px] font-heading leading-tight">หลัง</span>' +
+            '</div>'
+          );
+        }
+        const thumb = thumbParts.length
+          ? '<div class="flex items-center gap-1.5">' + thumbParts.join('') + '</div>'
           : '<span class="text-xs text-slate-400">ไม่มีรูป</span>';
 
         const phoneHtml = item.reporter_phone
@@ -2755,11 +2841,18 @@
       document.getElementById('admin-report-form').reset();
       AppState.adminImageBase64 = '';
       AppState.adminRemoveImage = false;
+      AppState.adminAfterImageBase64 = '';
+      AppState.adminRemoveAfterImage = false;
 
       const imgPreview = document.getElementById('adm-image-preview');
       const rmBtn = document.getElementById('adm-remove-img-btn');
       imgPreview.classList.add('hidden');
       rmBtn.classList.add('hidden');
+
+      const afterImgPreview = document.getElementById('adm-after-image-preview');
+      const rmAfterBtn = document.getElementById('adm-remove-after-img-btn');
+      afterImgPreview.classList.add('hidden');
+      rmAfterBtn.classList.add('hidden');
 
       const loggedInInspector = (AppState.adminUser && AppState.adminUser.fullName) ? AppState.adminUser.fullName : '';
 
@@ -2795,6 +2888,11 @@
           imgPreview.src = item.image_url;
           imgPreview.classList.remove('hidden');
           rmBtn.classList.remove('hidden');
+        }
+        if (item.after_image_url) {
+          afterImgPreview.src = item.after_image_url;
+          afterImgPreview.classList.remove('hidden');
+          rmAfterBtn.classList.remove('hidden');
         }
       }
 
@@ -2857,7 +2955,9 @@
         inspector_name: (AppState.adminUser && AppState.adminUser.fullName) ? AppState.adminUser.fullName : document.getElementById('adm-inspector-name').value.trim(),
         inspection_date: document.getElementById('adm-inspection-date').value,
         image_base64: AppState.adminImageBase64,
-        remove_image: AppState.adminRemoveImage
+        remove_image: AppState.adminRemoveImage,
+        after_image_base64: AppState.adminAfterImageBase64,
+        remove_after_image: AppState.adminRemoveAfterImage
       };
 
       const fnName = id ? 'adminUpdateReport' : 'adminCreateReport';
@@ -3350,11 +3450,12 @@
         '<p><strong>สื่อ / อุปกรณ์ที่อยู่ในสภาพชำรุด:</strong> ' + escapeHtml(item.equipment_name) + '</p>' +
         '<p><strong>อุปกรณ์เสริม / สื่ออื่น ๆ (ถ้ามี):</strong> ' + escapeHtml(item.other_equipment || '-') + '</p>' +
         '<p><strong>อาการเบื้องต้นที่พบ:</strong> ' + escapeHtml(item.symptoms) + '</p>' +
-        (item.image_url ? '<div style="margin-top:10px;"><img src="' + escapeHtml(item.image_url) + '" style="max-height:200px;border:1px solid #cbd5e1;border-radius:8px;"></div>' : '') +
+        (item.image_url ? '<div style="margin-top:10px;"><p style="margin:0 0 4px;font-size:13px;font-weight:bold;">ภาพประกอบก่อนซ่อม:</p><img src="' + escapeHtml(item.image_url) + '" style="max-height:190px;border:1px solid #cbd5e1;border-radius:8px;"></div>' : '') +
         '<h3 style="font-weight:bold;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-top:14px;">3. ผลการดำเนินการซ่อมแซม</h3>' +
         '<div style="margin:8px 0;">' + statusChecks + '</div>' +
         '<p><strong>รายละเอียดผลการซ่อมแซม:</strong> ' + escapeHtml(item.repair_details || '-') + '</p>' +
         '<p><strong>เหตุผล / ข้อเสนอแนะเพิ่มเติม:</strong> ' + escapeHtml(item.suggestions || '-') + '</p>' +
+        (item.after_image_url ? '<div style="margin-top:10px;"><p style="margin:0 0 4px;font-size:13px;font-weight:bold;color:#065f46;">ภาพประกอบหลังซ่อมเสร็จ:</p><img src="' + escapeHtml(item.after_image_url) + '" style="max-height:190px;border:1px solid #a7f3d0;border-radius:8px;"></div>' : '') +
         '<div style="display:flex;justify-content:space-between;margin-top:40px;text-align:center;">' +
         '<div style="width:45%;"><p>ลงชื่อ ............................................... ผู้แจ้ง</p><p>(' + escapeHtml(item.reporter_name) + ')</p><p>วันที่ ' + formatThaiDate(item.survey_date) + '</p></div>' +
         '<div style="width:45%;"><p>ลงชื่อ ............................................... ผู้ตรวจสอบ</p><p>(' + escapeHtml(inspectorDisplay) + ')</p><p>วันที่ ' + (item.inspection_date ? formatThaiDate(item.inspection_date) : '....... / ....... / .......') + '</p></div>' +
